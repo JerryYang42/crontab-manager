@@ -1,0 +1,61 @@
+# =============================================================================
+# crons.yaml — Source of truth for all cron jobs
+#
+# Fields:
+#   name        Unique identifier. Used as a comment label in the installed crontab.
+#   schedule    Standard 5-field cron expression (min hour dom mon dow).
+#   command     Full path to script or command. Always use absolute paths.
+#   hosts       List of host labels this job runs on. Options: macos, ec2, or
+#               any custom label set via the CRON_HOST env var.
+#   enabled     true/false. Set false to disable without deleting the job.
+#   description Human-readable explanation for audit/documentation purposes.
+# =============================================================================
+
+jobs:
+
+  # ---------------------------------------------------------------------------
+  # Runs on both machines
+  # ---------------------------------------------------------------------------
+
+  - name: cleanup-tmp
+    schedule: "0 * * * *"       # Every hour
+    command: ~/crontab-manager/scripts/cleanup.sh
+    hosts: [macos, ec2]
+    enabled: true
+    description: "Remove temp files older than 7 days from /tmp"
+
+  # ---------------------------------------------------------------------------
+  # EC2 only
+  # ---------------------------------------------------------------------------
+
+  - name: daily-backup
+    schedule: "0 2 * * *"       # 2am daily
+    command: ~/crontab-manager/scripts/backup.sh
+    hosts: [ec2]
+    enabled: true
+    description: "Nightly backup of app data to S3"
+
+  - name: log-rotate
+    schedule: "0 0 * * 0"       # Midnight every Sunday
+    command: ~/crontab-manager/scripts/log_rotate.sh
+    hosts: [ec2]
+    enabled: true
+    description: "Compress and archive app logs weekly"
+
+  # ---------------------------------------------------------------------------
+  # macOS only
+  # ---------------------------------------------------------------------------
+
+  - name: dev-health-check
+    schedule: "*/5 * * * *"     # Every 5 minutes
+    command: python3 ~/crontab-manager/scripts/health_check.py
+    hosts: [macos]
+    enabled: false              # Disabled — enable when actively developing
+    description: "Ping local dev services and log their status"
+
+  - name: brew-update
+    schedule: "0 9 * * 1"       # 9am every Monday
+    command: /opt/homebrew/bin/brew update && /opt/homebrew/bin/brew upgrade
+    hosts: [macos]
+    enabled: true
+    description: "Keep Homebrew packages up to date"
